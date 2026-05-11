@@ -1,0 +1,69 @@
+name: CI Animation Recording
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build animation app
+        run: BASE_PATH=/ pnpm --filter @workspace/bahrain-ballerinas run build
+
+      - name: Install Playwright browser
+        run: pnpm --filter @workspace/scripts exec playwright install --with-deps chromium
+
+      - name: Start preview server
+        run: |
+          PORT=4173 BASE_PATH=/ pnpm --filter @workspace/bahrain-ballerinas run serve > /tmp/bahrain-preview.log 2>&1 &
+          echo $! > /tmp/bahrain-preview.pid
+          for i in {1..30}; do
+            if curl -sf http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Preview server did not start in time."
+          cat /tmp/bahrain-preview.log
+          exit 1
+
+      - name: Record animation demo
+        run: pnpm --filter @workspace/scripts run record:bahrain-video
+        env:
+          RECORDING_URL: http://127.0.0.1:4173/
+          RECORDING_DURATION_MS: "15000"
+          RECORDING_OUTPUT_DIR: docs/media
+          RECORDING_OUTPUT_FILE: bahrain-dance-demo.webm
+
+      - name: Stop preview server
+        if: always()
+        run: |
+          if [ -f /tmp/bahrain-preview.pid ]; then
+            kill "$(cat /tmp/bahrain-preview.pid)" || true
+          fi
+
+      - name: Upload animation recording
+        uses: actions/upload-artifact@v4
+        with:
+          name: bahrain-dance-demo
+          path: docs/media/bahrain-dance-demo.webm
