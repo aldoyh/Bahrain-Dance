@@ -48,3 +48,19 @@ The app is built into the `/docs` folder and deployed via **GitHub Pages** at:
 `https://aldoyh.github.io/Bahrain-Dance/`
 
 The Vite build uses `/Bahrain-Dance/` as the base path to match the GitHub Pages URL structure.
+
+## CI: Build, Run, and Animation Recording
+
+The repository now includes a CI workflow at:
+
+- `.github/workflows/ci-animation.yml`
+
+On each pull request and every push to `main`, the workflow:
+
+1. Installs dependencies with pnpm
+2. Builds the `@workspace/bahrain-ballerinas` app
+3. Runs the built app with `vite preview`
+4. Records a 15-second browser capture of the animation with Playwright
+5. Uploads the generated video artifact as `bahrain-dance-demo.webm`
+
+The generated recording artifact can be downloaded from the workflow run’s **Artifacts** section and is produced at `docs/media/bahrain-dance-demo.webm` during CI execution.
